@@ -13,15 +13,15 @@ enum ResultPkg {
 pub fn show_output(out: &Output, cmd: &str) {
     if !out.stderr.is_empty() {
         match std::str::from_utf8(&out.stderr) {
-            Ok(text) => println!("{}", text),
+            Ok(text) => print!("{}", text),
             Err(e) => eprintln!("Error in converting bytes: {e}"),
         }
     }
     match std::str::from_utf8(&out.stdout) {
-        Ok(text) => println!("{}", text),
+        Ok(text) => print!("{}", text),
         Err(e) => eprintln!("Error in converting bytes: {e}"),
     }
-    println!("Status code from {}: {}", cmd, out.status);
+    print!("Status code from {}: {}", cmd, out.status);
 }
 fn run(dir: Option<&str>, cmd: &str, args: Option<&[&str]>) -> ResultPkg {
     match dir {
@@ -81,6 +81,7 @@ impl FyPkg {
         let result_run = run(None, "curl", Some(&args));
         match result_run {
             ResultPkg::ProcessOk => {}
+            //if fail on curl we abort the pkg
             ResultPkg::ProcessErr => abort(),
         }
     }
@@ -88,7 +89,9 @@ impl FyPkg {
         let archive = format!("{}.tar.gz", self.file_name);
         let tar_args = ["-xf", archive.as_str()];
         let config_args = ["--prefix=/usr"];
+        let install_args = ["DESTDIR=/tmp/pkg", "install"];
 
+        //run(dir, command, args)
         let result_tar = run(None, "tar", Some(&tar_args));
         match result_tar {
             ResultPkg::ProcessOk => {}
@@ -99,10 +102,7 @@ impl FyPkg {
             ResultPkg::ProcessOk => {}
             ResultPkg::ProcessErr => return,
         }
-        let result_make = run(Some(&self.file_name), "make", None);
-        match result_make {
-            ResultPkg::ProcessOk => {}
-            ResultPkg::ProcessErr => return,
-        }
+        //Copying files to /tmp/pkg
+        let _ = run(Some(&self.file_name), "make", Some(&install_args));
     }
 }

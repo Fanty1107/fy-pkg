@@ -1,26 +1,29 @@
-use crate::pkg::Pkg;
+use crate::pkg::{PORTS, Pkg};
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::process::{Command, Stdio, abort};
-use std::thread;
-mod pkg;
+use std::{env, thread};
+pub mod pkg;
 
 const WORK: &str = "/tmp/fy";
 const DB: &str = "/var/lib/fy";
 
-struct Dirs {
+pub struct Dirs {
     work: PathBuf,
     src: PathBuf,
     pkg: PathBuf,
 }
 impl Dirs {
-    fn new(package: Pkg) -> Self {
+    pub fn new(package: &Pkg) -> Self {
         Self {
+            // /tmp/fy/hello
             work: PathBuf::new().join(WORK).join(package.name.clone()),
+            // /tmp/fy/hello/src
             src: PathBuf::new()
                 .join(WORK)
                 .join(package.name.clone())
                 .join("src"),
+            // /tmp/fy/hello/pkg
             pkg: PathBuf::new()
                 .join(WORK)
                 .join(package.name.clone())
@@ -37,6 +40,17 @@ pub struct FyPkg {
 enum ResultPkg {
     ProcessOk,
     ProcessErr,
+}
+fn extract_filename(url: &str) -> Option<&str> {
+    let without_fragment = url.split('#').next()?;
+    let without_query = without_fragment.split('?').next()?;
+    let filename = without_query.rsplit('/').next()?;
+
+    if filename.is_empty() {
+        None
+    } else {
+        Some(filename)
+    }
 }
 
 fn run(dir: Option<&str>, cmd: &str, args: Option<&[&str]>) -> ResultPkg {
@@ -131,34 +145,61 @@ impl FyPkg {
             dirs: directorys,
         }
     }
-    pub fn fetch(&self, dir: Option<&str>) {
-        let args = ["-fL", "-#", "-O", self.url.as_str()];
-        let result_run = run(dir, "curl", Some(&args));
+    pub fn fetch(&self) {
+        let args = ["-fL", "-#", "-O", self.pkg.source.as_str()];
+        let result_run = run(
+            Some(self.dirs.src.to_str().unwrap_or("/tmp/undef")),
+            "curl",
+            Some(&args),
+        );
         match result_run {
             ResultPkg::ProcessOk => {}
             //if fail on curl we abort the pkg
             ResultPkg::ProcessErr => abort(),
         }
     }
-    //TODO: Refactor this build function
     pub fn build(&self) {
-        let archive = format!("{}.tar.gz", self.file_name);
-        let tar_args = ["-xf", archive.as_str()];
-        let config_args = ["--prefix=/usr"];
-        let install_args = ["DESTDIR=/tmp/pkg", "install"];
+        let archive = extract_filename(&self.pkg.source).expect("Error in get source url");
+        let tar_args = ["-xf", archive];
 
-        //run(dir, command, args)
-        let result_tar = run(None, "tar", Some(&tar_args));
-        match result_tar {
-            ResultPkg::ProcessOk => {}
+        let clean = ["-rf", self.dirs.work.to_str().unwrap_or("/tmp/undef")];
+        let mkdir = [
+            "-p",
+            self.dirs.src.to_str().unwrap_or("/tmp/undef"),
+            self.dirs.pkg.to_str().unwrap_or("/tmp/undef"),
+        ];
+
+        match run(None, "rm", Some(&clean)) {
             ResultPkg::ProcessErr => return,
+            _ => {}
         }
-        let result_config = run(Some(&self.file_name), "./configure", Some(&config_args));
-        match result_config {
-            ResultPkg::ProcessOk => {}
+        match run(None, "mkdir", Some(&mkdir)) {
             ResultPkg::ProcessErr => return,
+            _ => {}
         }
-        //Copying files to /tmp/pkg
-        let _ = run(Some(&self.file_name), "make", Some(&install_args));
+        self.fetch();
+        //extract with tar
+        match run(
+            Some(self.dirs.src.to_str().unwrap_or("/tmp/undef")),
+            "tar",
+            Some(&tar_args),
+        ) {
+            ResultPkg::ProcessErr => return,
+            _ => {}
+        }
+        let command = format!("set -e; . {}/{}/PkgFile; build", PORTS, self.pkg.name);
+        unsafe {
+            env::set_var("SRC", self.dirs.src.to_str().unwrap_or("/tmp/undef"));
+            env::set_var("PKG", self.dirs.pkg.to_str().unwrap_or("/tmp/undef"));
+        }
+        let script = ["-c", command.as_str()];
+        match run(
+            Some(self.dirs.src.to_str().unwrap_or("/tmp/undef")),
+            "sh",
+            Some(&script),
+        ) {
+            ResultPkg::ProcessErr => abort(),
+            _ => {}
+        }
     }
 }

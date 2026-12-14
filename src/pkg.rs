@@ -1,15 +1,16 @@
 use std::path::Path;
 use std::process::Command;
 
-const PORTS: &str = "/usr/ports";
+pub const PORTS: &str = "/usr/ports";
 
+#[derive(Debug, Clone)]
 pub struct Pkg {
     pub name: String,
-    version: String,
-    source: String,
+    pub version: String,
+    pub source: String,
     depends: String,
 }
-pub fn print_pkg(pkg: Pkg) {
+pub fn print_pkg(pkg: &Pkg) {
     println!("name: {}", pkg.name);
     println!("version: {}", pkg.version);
     println!("source: {}", pkg.source);

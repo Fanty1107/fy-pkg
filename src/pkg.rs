@@ -39,7 +39,7 @@ pub fn pkg_load(name: &str) -> Result<Pkg, String> {
         .map_err(|e| format!("failed to spawn shell: {e}"))?;
 
     if !output.status.success() {
-        return Err(format!("failed to load Pkgfile for '{name}'"));
+        return Err(format!("Error: No such package '{name}'"));
     }
 
     let stdout = String::from_utf8_lossy(&output.stdout);

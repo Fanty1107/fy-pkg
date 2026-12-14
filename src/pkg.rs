@@ -4,7 +4,7 @@ use std::process::Command;
 const PORTS: &str = "/usr/ports";
 
 pub struct Pkg {
-    name: String,
+    pub name: String,
     version: String,
     source: String,
     depends: String,

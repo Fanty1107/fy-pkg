@@ -1,11 +1,37 @@
-use std::process::{Command, Output, abort, Stdio};
+use crate::pkg::Pkg;
 use std::io::{BufRead, BufReader};
+use std::path::PathBuf;
+use std::process::{Command, Stdio, abort};
 use std::thread;
+mod pkg;
+
+const WORK: &str = "/tmp/fy";
+const DB: &str = "/var/lib/fy";
+
+struct Dirs {
+    work: PathBuf,
+    src: PathBuf,
+    pkg: PathBuf,
+}
+impl Dirs {
+    fn new(package: Pkg) -> Self {
+        Self {
+            work: PathBuf::new().join(WORK).join(package.name.clone()),
+            src: PathBuf::new()
+                .join(WORK)
+                .join(package.name.clone())
+                .join("src"),
+            pkg: PathBuf::new()
+                .join(WORK)
+                .join(package.name.clone())
+                .join("pkg"),
+        }
+    }
+}
 
 pub struct FyPkg {
-    url: String,
-    //auto format with .tar.gz in build()
-    file_name: String,
+    dirs: Dirs,
+    pkg: Pkg,
 }
 
 enum ResultPkg {
@@ -99,21 +125,22 @@ impl FyPkg {
     //change dir to the unziped file and run
     // ./configure --prefix=/usr
     // make
-    pub fn new(url_: String, file: String) -> Self {
+    pub fn new(package: Pkg, directorys: Dirs) -> Self {
         Self {
-            url: url_,
-            file_name: file,
+            pkg: package,
+            dirs: directorys,
         }
     }
-    pub fn fetch(&self) {
+    pub fn fetch(&self, dir: Option<&str>) {
         let args = ["-fL", "-#", "-O", self.url.as_str()];
-        let result_run = run(None, "curl", Some(&args));
+        let result_run = run(dir, "curl", Some(&args));
         match result_run {
             ResultPkg::ProcessOk => {}
             //if fail on curl we abort the pkg
             ResultPkg::ProcessErr => abort(),
         }
     }
+    //TODO: Refactor this build function
     pub fn build(&self) {
         let archive = format!("{}.tar.gz", self.file_name);
         let tar_args = ["-xf", archive.as_str()];

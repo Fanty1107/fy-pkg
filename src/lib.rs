@@ -1,9 +1,15 @@
+use crate::file_utils::install_tree;
 use crate::pkg::{PORTS, Pkg};
-use std::io::{BufRead, BufReader};
-use std::path::PathBuf;
+use std::fs::{DirBuilder, File};
+use std::io::{self, BufRead, BufReader, BufWriter};
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio, abort};
 use std::{env, thread};
+pub mod file_utils;
 pub mod pkg;
+
+#[cfg(unix)]
+use std::os::unix::fs::DirBuilderExt;
 
 const WORK: &str = "/tmp/fy";
 const DB: &str = "/var/lib/fy";
@@ -201,5 +207,72 @@ impl FyPkg {
             ResultPkg::ProcessErr => abort(),
             _ => {}
         }
+    }
+    #[cfg(unix)]
+    pub fn install_files(&self) -> io::Result<()> {
+        let work = Path::new(WORK);
+        let db = Path::new(DB);
+        let pkg_dir = work.join(&self.pkg.name).join("pkg");
+        let manifest_path = db.join(&self.pkg.name);
+
+        let mut db_builder = DirBuilder::new();
+        db_builder.mode(0o755);
+        if let Err(e) = db_builder.create(db) {
+            if e.kind() != io::ErrorKind::AlreadyExists {
+                return Err(e);
+            }
+        }
+        let file = File::create(&manifest_path).map_err(|err| {
+            eprintln!("{}: {}", manifest_path.display(), err);
+            err
+        })?;
+
+        let mut manifest = BufWriter::new(file);
+        install_tree(&pkg_dir, Path::new("/"), &mut manifest)
+    }
+    pub fn remove_package(&self) -> io::Result<()> {
+        let manifest_path = Path::new(DB).join(&self.pkg.name);
+
+        let file = match File::open(&manifest_path) {
+            Ok(f) => f,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                eprintln!("{}: not installed", &self.pkg.name);
+                return Err(e);
+            }
+            Err(e) => return Err(e),
+        };
+
+        let mut paths: Vec<PathBuf> = Vec::new();
+        for line_res in BufReader::new(file).lines() {
+            let line = line_res?;
+            let trimmed = line.trim_end_matches('\r');
+            if !trimmed.is_empty() {
+                paths.push(PathBuf::from(trimmed));
+            }
+        }
+
+        for path in paths.iter().rev() {
+            match std::fs::symlink_metadata(path) {
+                Ok(meta) => {
+                    let res = if meta.file_type().is_dir() {
+                        std::fs::remove_dir(path)
+                    } else {
+                        std::fs::remove_file(path)
+                    };
+                    if let Err(err) = res {
+                        match err.kind() {
+                            io::ErrorKind::NotFound | io::ErrorKind::DirectoryNotEmpty => {}
+                            _ => eprintln!("{}: {}", path.display(), err),
+                        }
+                    }
+                }
+                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                Err(e) => {
+                    eprintln!("{}: {}", path.display(), e);
+                }
+            }
+        }
+        std::fs::remove_file(&manifest_path)?;
+        Ok(())
     }
 }

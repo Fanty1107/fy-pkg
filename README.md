@@ -11,12 +11,14 @@
 
 - Uses curl, tar and make for downloading, extract and build(all unix tools so doesnt work in windows maybe wsl could work)
 
-- You can generate PkgFiles running the generate.py with packages.toml in the same directory
+- You can generate PkgFiles running the generate.py with packages.toml in the same directory or passing args like --srcdir, --build-system, -f(force).
 
 ### Compile:
 
 - You only need a rust compiler, but is recomended using cargo and run all test before
+
 - The tests is gonna copy your ls bin into /tmp/lsfy and copy the syslink /usr/bin/sh to /tmp/shfy and install the tree files in /tmp/fy/(pkg_name)/pkg
+
 ```bash
     git clone https://github.com/Fanty1107/fy-pkg.git
     cd fy-pkg

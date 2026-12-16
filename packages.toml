@@ -1,0 +1,25 @@
+# Package list. Run ./gen_pkgfile.py with no arguments to generate all of them.
+# Each [name] table becomes /usr/ports/name/PkgFile.
+
+# Defaults applied to every package (each package can override them).
+[defaults]
+ports_dir    = "/usr/ports"
+release      = 1
+build_system = "auto"      # auto | autotools | cmake | meson | make | python | custom
+strip_docs   = true        # removes usr/share/info and usr/share/locale
+# maintainer = "Your Name <you@example.com>"
+
+[hello]
+version = "2.12.1"
+source  = ["https://ftpmirror.gnu.org/gnu/hello/hello-2.12.1.tar.gz"]
+
+[gcc]
+version = "16.2.0"
+source = ["https://ftpmirror.gnu.org/gnu/gcc/gcc-16.2.0/gcc-16.2.0.tar.gz"]
+
+[zlib]
+version      = "1.3.1"
+source       = "https://zlib.net/zlib-1.3.1.tar.gz"
+build_system = "cmake"
+build_args   = "-DBUILD_SHARED_LIBS=ON"
+remove       = ["usr/share/man"]

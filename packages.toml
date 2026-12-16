@@ -7,7 +7,7 @@ ports_dir    = "/usr/ports"
 release      = 1
 build_system = "auto"      # auto | autotools | cmake | meson | make | python | custom
 strip_docs   = true        # removes usr/share/info and usr/share/locale
-# maintainer = "Your Name <you@example.com>"
+# maintainer = "fanty <fanty@example.com>"
 
 [hello]
 version = "2.12.1"
